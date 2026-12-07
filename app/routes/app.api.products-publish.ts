@@ -1,5 +1,6 @@
 import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
+import { syncShopAccessTokenToLaravel } from "../lib/shopify-lifecycle.server";
 import {
   publishCustomizeInit,
   publishCustomizeMediaBatch,
@@ -32,6 +33,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
     if (step === "init") {
       try {
+        await syncShopAccessTokenToLaravel(session);
         const result = await publishCustomizeInit(formData, shop);
         if (!result.ok) {
           return Response.json(result, { status: 422 });

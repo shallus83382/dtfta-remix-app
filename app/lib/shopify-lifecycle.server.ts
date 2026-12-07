@@ -113,6 +113,34 @@ export async function syncInstallToLaravel(
   });
 }
 
+export async function syncShopAccessTokenToLaravel(session: Session) {
+  if (!session.shop) throw new Error("Missing session.shop");
+  if (!session.accessToken) throw new Error("Missing session.accessToken");
+
+  const API_BASE = process.env.EXTERNAL_API_BASE || "/api";
+  const payload = {
+    shop_domain: session.shop,
+    shopify_access_token: session.accessToken,
+  };
+  const response = await fetch(
+    `${API_BASE.replace(/\/$/, "")}/shops/token-refresh`,
+    {
+      method: "POST",
+      headers: createExternalApiHeaders(payload, { "X-Shop": session.shop }),
+      body: JSON.stringify(payload),
+    }
+  );
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok || result?.success !== true) {
+    const message =
+      typeof result?.message === "string"
+        ? result.message
+        : `Failed to refresh the backend Shopify token (HTTP ${response.status}).`;
+    throw new Error(message);
+  }
+}
+
 export async function syncUninstallToLaravel(
   shop: string,
   options?: {
