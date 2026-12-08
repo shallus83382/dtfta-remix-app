@@ -64,6 +64,7 @@ export async function loadCustomizeProduct({ request }: LoaderFunctionArgs) {
   const product = normalizedSource;
 
   return {
+    shopDomain: shop,
     productKey: apiProduct?.productKey ?? productKeyParam ?? product?.productKey ?? product?.key ?? "",
     productId: String(apiProduct?.id ?? productIdParam ?? productKeyParam ?? ""),
     product,

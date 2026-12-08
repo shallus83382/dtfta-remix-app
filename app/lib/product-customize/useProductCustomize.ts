@@ -20,6 +20,7 @@ import { getPrintAreaBackgroundImageUrlForFabric } from "../design-assets";
 import type { VariantRetailPrice } from "./types";
 
 type UseProductCustomizeArgs = {
+  shopDomain: string;
   productKey: string;
   productName: string;
   productId: string;
@@ -34,6 +35,7 @@ type UseProductCustomizeArgs = {
 };
 
 export function useProductCustomize({
+  shopDomain,
   productKey,
   productName,
   productId,
@@ -166,6 +168,7 @@ export function useProductCustomize({
   ]);
 
   const publish = useCustomizePublish({
+    shopDomain,
     buildFormData,
   });
 
@@ -263,6 +266,11 @@ export function useProductCustomize({
     isPublishing: publish.isPublishing,
     publishNotice: publish.publishNotice,
     publishProgress: publish.publishProgress,
+    isThemeEmbedSetupOpen: publish.isThemeEmbedSetupOpen,
+    closeThemeEmbedSetup: publish.closeThemeEmbedSetup,
+    themeEditorUrl: publish.themeEditorUrl,
+    isBillingSetupOpen: publish.isBillingSetupOpen,
+    closeBillingSetup: publish.closeBillingSetup,
     placement: editor.placement,
     selectedPrintArea: editor.selectedPrintArea,
     selectedRegion: editor.selectedRegion,

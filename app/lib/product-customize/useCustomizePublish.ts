@@ -1,9 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
+import { fetchBillingStatusFromApi } from "../billing-status.client";
+import { isDtftaThemeEmbedActive } from "../theme-embed.client";
 import type { CustomizeSubmitResult } from "./types";
 
 type UseCustomizePublishArgs = {
+  shopDomain: string;
   buildFormData: () => Promise<
     | {
         ok: true;
@@ -137,14 +140,26 @@ function showToast(
 }
 
 export function useCustomizePublish({
+  shopDomain,
   buildFormData,
 }: UseCustomizePublishArgs) {
   const fetcher = useFetcher<CustomizeSubmitResult>();
   const shopify = useAppBridge();
   const isBuilding = useRef(false);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [isThemeEmbedSetupOpen, setIsThemeEmbedSetupOpen] = useState(false);
+  const [isBillingSetupOpen, setIsBillingSetupOpen] = useState(false);
   const [publishNotice, setPublishNotice] = useState<PublishNotice | null>(null);
   const [publishProgress, setPublishProgress] = useState<PublishProgress | null>(null);
+  const closeThemeEmbedSetup = useCallback(
+    () => setIsThemeEmbedSetupOpen(false),
+    []
+  );
+  const closeBillingSetup = useCallback(
+    () => setIsBillingSetupOpen(false),
+    []
+  );
+  const themeEditorUrl = `https://${shopDomain}/admin/themes/current/editor?context=apps&template=product&activateAppId=${shopify.config.apiKey}/dtfta-embed`;
 
   const handleSubmit = useCallback(async () => {
     if (isBuilding.current || isPublishing) return;
@@ -152,9 +167,30 @@ export function useCustomizePublish({
     isBuilding.current = true;
     setIsPublishing(true);
     setPublishNotice(null);
-    setPublishProgress({ percent: 5, message: "Preparing product mockups..." });
+    setPublishProgress({ percent: 2, message: "Checking DTFTA app embed..." });
 
     try {
+      if (!(await isDtftaThemeEmbedActive(shopify))) {
+        setIsThemeEmbedSetupOpen(true);
+        setIsPublishing(false);
+        setPublishProgress(null);
+        return;
+      }
+
+      setPublishProgress({ percent: 4, message: "Checking billing status..." });
+      const billingStatus = await fetchBillingStatusFromApi();
+      if (billingStatus.error) {
+        throw new Error(`Could not verify billing status: ${billingStatus.error}`);
+      }
+
+      if (billingStatus.status !== "active") {
+        setIsBillingSetupOpen(true);
+        setIsPublishing(false);
+        setPublishProgress(null);
+        return;
+      }
+
+      setPublishProgress({ percent: 5, message: "Preparing product mockups..." });
       const result = await buildFormData();
 
       if (!result.ok) {
@@ -343,5 +379,10 @@ export function useCustomizePublish({
     isPublishing,
     publishNotice,
     publishProgress,
+    isThemeEmbedSetupOpen,
+    closeThemeEmbedSetup,
+    themeEditorUrl,
+    isBillingSetupOpen,
+    closeBillingSetup,
   };
 }

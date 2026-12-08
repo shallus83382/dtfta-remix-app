@@ -15,9 +15,11 @@ import { Autoplay, Navigation, Pagination } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
+import { useAppBridge } from '@shopify/app-bridge-react';
 import { authenticate } from '../shopify.server';
 import { createExternalApiHeaders } from '../lib/external-api.server';
 import { mapApiProductForDisplay } from "../lib/catalog-product";
+import { isDtftaThemeEmbedActive } from "../lib/theme-embed.client";
 import {
   BILLING_STATUS_CHANGED_EVENT,
   fetchBillingStatusFromApi,
@@ -290,6 +292,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export default function Dashboard() {
   const navigate = useNavigate();
   const loaderData = useLoaderData<typeof loader>();
+  const shopify = useAppBridge();
 
   const [orders] = useState<Order[]>(loaderData?.orders || []);
   const [products, setProducts] = useState<Product[]>(loaderData?.products || []);
@@ -313,6 +316,9 @@ export default function Dashboard() {
       locationCreated: false,
     }
   );
+  const [themeEmbedStatus, setThemeEmbedStatus] = useState<
+    'checking' | 'enabled' | 'disabled' | 'error'
+  >('checking');
   const [billingStatus, setBillingStatus] = useState<BillingStatus>({
     status: 'inactive',
     required: false,
@@ -340,6 +346,25 @@ export default function Dashboard() {
       navigate('/app/onboarding');
     }
   }, [isBrandSettingsComplete, navigate]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void isDtftaThemeEmbedActive(shopify)
+      .then((isActive) => {
+        if (!cancelled) {
+          setThemeEmbedStatus(isActive ? 'enabled' : 'disabled');
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to check DTFTA theme app embed status.', error);
+        if (!cancelled) setThemeEmbedStatus('error');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [shopify]);
 
   useEffect(() => {
     let cancelled = false;
@@ -419,8 +444,9 @@ export default function Dashboard() {
     setupStatus.fulfillmentServiceConnected,
     setupStatus.locationCreated,
     isBrandSettingsComplete,
+    themeEmbedStatus === 'enabled',
   ].filter(Boolean).length;
-  const setupCompletionPercent = Math.round((completedSetupCount / 4) * 100);
+  const setupCompletionPercent = Math.round((completedSetupCount / 5) * 100);
 
   const getBadgeTone = (
     status: string
@@ -1669,6 +1695,26 @@ export default function Dashboard() {
                       <Text as="span">Brand profile completed</Text>
                       <Badge tone={isBrandSettingsComplete ? 'success' : 'critical'}>
                         {isBrandSettingsComplete ? 'Done' : 'Pending'}
+                      </Badge>
+                    </InlineStack>
+                    <InlineStack align="space-between">
+                      <Text as="span">DTFTA theme app embed</Text>
+                      <Badge
+                        tone={
+                          themeEmbedStatus === 'enabled'
+                            ? 'success'
+                            : themeEmbedStatus === 'checking'
+                              ? 'attention'
+                              : 'critical'
+                        }
+                      >
+                        {themeEmbedStatus === 'enabled'
+                          ? 'Enabled'
+                          : themeEmbedStatus === 'disabled'
+                            ? 'Not enabled'
+                            : themeEmbedStatus === 'checking'
+                              ? 'Checking...'
+                              : 'Could not check'}
                       </Badge>
                     </InlineStack>
                   </BlockStack>

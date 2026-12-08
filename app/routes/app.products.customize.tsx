@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LoaderFunctionArgs, ActionFunctionArgs } from "react-router";
-import { useLoaderData, useSearchParams } from "react-router";
+import { useLoaderData, useNavigate, useSearchParams } from "react-router";
 import {
   AppProvider as PolarisAppProvider,
   Page,
@@ -179,6 +179,7 @@ export default function ProductCustomize() {
   const clearedPriceStorageKeys = useRef(new Set<string>());
 
   const loaderData = useLoaderData<LoaderData>();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   /** Below ~1040px the three-column studio layout stacks (matches Polaris stacked content breakpoint). */
   const isStudioStacked = useMediaQuery("(max-width: 1040px)");
@@ -325,9 +326,15 @@ export default function ProductCustomize() {
     isPublishing,
     publishNotice,
     publishProgress,
+    isThemeEmbedSetupOpen,
+    closeThemeEmbedSetup,
+    themeEditorUrl,
+    isBillingSetupOpen,
+    closeBillingSetup,
     setArtworkLibraryIdForPlacement,
     buildCurrentPreview,
   } = useProductCustomize({
+    shopDomain: loaderData.shopDomain,
     productKey,
     productName,
     productId: loaderData.productId,
@@ -2062,6 +2069,59 @@ export default function ProductCustomize() {
                 </BlockStack>
               );
             })() : null}
+          </BlockStack>
+        </Modal.Section>
+      </Modal>
+      <Modal
+        open={isThemeEmbedSetupOpen}
+        onClose={closeThemeEmbedSetup}
+        title="Enable DTFTA in your theme"
+        primaryAction={{
+          content: "Open theme editor",
+          url: themeEditorUrl,
+          target: "_top",
+        }}
+        secondaryActions={[
+          {
+            content: "Not now",
+            onAction: closeThemeEmbedSetup,
+          },
+        ]}
+      >
+        <Modal.Section>
+          <BlockStack gap="300">
+            <Text as="p">
+              Before adding a product, enable the DTFTA cart interceptor in your published theme.
+            </Text>
+            <Text as="p" tone="subdued">
+              In the theme editor, enable the DTFTA cart interceptor under App embeds and save. Then return here and click Add to Store again.
+            </Text>
+          </BlockStack>
+        </Modal.Section>
+      </Modal>
+      <Modal
+        open={isBillingSetupOpen}
+        onClose={closeBillingSetup}
+        title="Add a payment card to continue"
+        primaryAction={{
+          content: "Go to Wallet",
+          onAction: () => navigate("/app/wallet"),
+        }}
+        secondaryActions={[
+          {
+            content: "Not now",
+            onAction: closeBillingSetup,
+          },
+        ]}
+      >
+        <Modal.Section>
+          <BlockStack gap="300">
+            <Text as="p">
+              Billing must be active before you can add a product to your store.
+            </Text>
+            <Text as="p" tone="subdued">
+              Add a valid payment card in Wallet and make sure billing is active. Then return here and click Add to Store again.
+            </Text>
           </BlockStack>
         </Modal.Section>
       </Modal>
