@@ -28,7 +28,10 @@ type ProductMockup = {
   placement: string;
   color: string;
   data_url: string;
+  featured: boolean;
 };
+
+type GeneratedProductMockup = Omit<ProductMockup, "featured">;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -36,7 +39,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function collectProductMockups(
   formData: FormData,
-  secondaryMockups: ProductMockup[]
+  secondaryMockups: GeneratedProductMockup[]
 ): ProductMockup[] {
   const rawArtworkUrls = formData.get("artworkUrls");
   if (typeof rawArtworkUrls !== "string") {
@@ -78,7 +81,7 @@ function collectProductMockups(
     return [{ color, placement, data_url: dataUrl }];
   });
 
-  const uniqueMockups = new Map<string, ProductMockup>();
+  const uniqueMockups = new Map<string, GeneratedProductMockup>();
   for (const mockup of [...primaryMockups, ...secondaryMockups]) {
     if (!mockup.data_url.startsWith("data:image/")) {
       throw new Error("A generated product mockup is not a valid image.");
@@ -86,7 +89,25 @@ function collectProductMockups(
     uniqueMockups.set(`${mockup.color}:${mockup.placement}`, mockup);
   }
 
-  return Array.from(uniqueMockups.values());
+  const mockups = Array.from(uniqueMockups.values());
+  const featuredIndexesByColor = new Map<string, number>();
+  for (const [index, mockup] of mockups.entries()) {
+    const colorKey = mockup.color.trim().toLowerCase();
+    const currentIndex = featuredIndexesByColor.get(colorKey);
+    if (
+      currentIndex === undefined ||
+      (mockup.placement.toLowerCase() === "front" &&
+        mockups[currentIndex].placement.toLowerCase() !== "front")
+    ) {
+      featuredIndexesByColor.set(colorKey, index);
+    }
+  }
+
+  return mockups.map((mockup, index) => ({
+    ...mockup,
+    featured:
+      featuredIndexesByColor.get(mockup.color.trim().toLowerCase()) === index,
+  }));
 }
 
 async function postShopifyProductSyncStep(

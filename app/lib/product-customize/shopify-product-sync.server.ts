@@ -12,6 +12,7 @@ type ProductMockup = {
   placement: string;
   color: string;
   data_url: string;
+  featured: boolean;
 };
 
 type ProductMediaQueryData = {
@@ -26,7 +27,11 @@ type ProductMediaQueryData = {
 type ProductVariantsQueryData = {
   product: {
     variants: {
-      nodes: Array<{ id: string; sku: string | null }>;
+      nodes: Array<{
+        id: string;
+        sku: string | null;
+        selectedOptions: Array<{ name: string; value: string }>;
+      }>;
       pageInfo: { hasNextPage: boolean; endCursor: string | null };
     };
   } | null;
@@ -174,20 +179,159 @@ async function waitForMediaReady(
   throw new Error("Shopify is still processing the uploaded mockups. Try again shortly.");
 }
 
+function normalizeColor(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function colorsMatch(left: string, right: string): boolean {
+  const leftColor = normalizeColor(left);
+  const rightColor = normalizeColor(right);
+  if (!leftColor || !rightColor) return false;
+  if (leftColor === rightColor) return true;
+
+  const aliases: Record<string, string[]> = {
+    blk: ["black"],
+    black: ["blk"],
+    wht: ["white"],
+    white: ["wht"],
+    gry: ["gray", "grey"],
+    gray: ["gry", "grey"],
+    grey: ["gry", "gray"],
+    nav: ["navy"],
+    navy: ["nav"],
+    red: ["rd"],
+    rd: ["red"],
+    blu: ["blue"],
+    blue: ["blu"],
+    grn: ["green"],
+    green: ["grn"],
+  };
+
+  return (
+    aliases[leftColor]?.includes(rightColor) === true ||
+    aliases[rightColor]?.includes(leftColor) === true
+  );
+}
+
+async function listProductVariants(
+  admin: ShopifyAdmin,
+  productId: string
+): Promise<
+  Array<{
+    id: string;
+    sku: string | null;
+    selectedOptions: Array<{ name: string; value: string }>;
+  }>
+> {
+  const variants: Array<{
+    id: string;
+    sku: string | null;
+    selectedOptions: Array<{ name: string; value: string }>;
+  }> = [];
+  let after: string | null = null;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const data: ProductVariantsQueryData =
+      await graphqlData<ProductVariantsQueryData>(
+      admin,
+      `query ProductVariantsForSelection($id: ID!, $after: String) {
+        product(id: $id) {
+          variants(first: 250, after: $after) {
+            nodes { id sku selectedOptions { name value } }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+      }`,
+      { id: productId, after }
+    );
+
+    if (!data.product) {
+      throw new Error("The Shopify product could not be found while syncing variants.");
+    }
+
+    variants.push(...data.product.variants.nodes);
+    hasNextPage = data.product.variants.pageInfo.hasNextPage;
+    after = data.product.variants.pageInfo.endCursor;
+  }
+
+  return variants;
+}
+
+function selectedVariantColor(
+  variant: {
+    sku: string | null;
+    selectedOptions: Array<{ name: string; value: string }>;
+  },
+  mockupColors: string[]
+): string {
+  const colorOption = variant.selectedOptions.find((option) =>
+    /^colou?r$/i.test(option.name.trim())
+  );
+  if (colorOption?.value) return colorOption.value;
+  if (mockupColors.length === 1) return mockupColors[0];
+
+  throw new Error(
+    `Could not identify the color for selected variant ${variant.sku ?? "(missing SKU)"}.`
+  );
+}
+
 export async function syncShopifyProductMedia(
   admin: ShopifyAdmin,
   rawProductId: string,
   mockups: ProductMockup[],
-  replaceExisting: boolean
+  replaceExisting: boolean,
+  selectedSkus: string[]
 ) {
   if (!mockups.length) {
-    return { uploaded: 0 };
+    return { uploaded: 0, assigned: 0 };
   }
   if (mockups.length > 5) {
     throw new Error("Shopify media sync accepts at most five mockups per request.");
   }
 
   const productId = productGid(rawProductId);
+  const selectedSkuSet = new Set(
+    selectedSkus.map((sku) => sku.trim()).filter(Boolean)
+  );
+  if (!selectedSkuSet.size) {
+    throw new Error("Selected product variants are missing for media assignment.");
+  }
+
+  const variants = await listProductVariants(admin, productId);
+  const selectedVariants = variants.filter((variant) =>
+    selectedSkuSet.has(variant.sku?.trim() ?? "")
+  );
+  const selectedVariantCounts = new Map<string, number>();
+  for (const variant of selectedVariants) {
+    const sku = variant.sku?.trim() ?? "";
+    selectedVariantCounts.set(sku, (selectedVariantCounts.get(sku) ?? 0) + 1);
+  }
+  if (
+    selectedVariants.length !== selectedSkuSet.size ||
+    Array.from(selectedSkuSet).some(
+      (sku) => selectedVariantCounts.get(sku) !== 1
+    )
+  ) {
+    throw new Error(
+      "Selected variant SKUs did not match exactly one Shopify variant each."
+    );
+  }
+
+  const mockupColors = Array.from(
+    new Set(mockups.map((mockup) => mockup.color))
+  );
+  const variantColors = selectedVariants.map((variant) => ({
+    variant,
+    color: selectedVariantColor(variant, mockupColors),
+  }));
+  const selectedMockups = mockups.filter((mockup) =>
+    variantColors.some(({ color }) => colorsMatch(color, mockup.color))
+  );
+  if (!selectedMockups.length) {
+    throw new Error("No generated mockups match the selected product variants.");
+  }
+
   const existingMediaIds = replaceExisting
     ? await listProductMediaIds(admin, productId)
     : [];
@@ -197,7 +341,7 @@ export async function syncShopifyProductMedia(
     originalSource: string;
   }> = [];
 
-  for (const [index, mockup] of mockups.entries()) {
+  for (const [index, mockup] of selectedMockups.entries()) {
     const { bytes, mimeType, extension } = readDataUrl(mockup.data_url);
     const safeColor = mockup.color.replace(/[^a-zA-Z0-9_-]/g, "-");
     const safePlacement = mockup.placement.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -292,7 +436,7 @@ export async function syncShopifyProductMedia(
     "Could not add product mockups"
   );
   if (
-    createdData.productCreateMedia.media.length !== mediaInputs.length ||
+    createdData.productCreateMedia.media.length !== selectedMockups.length ||
     createdData.productCreateMedia.media.some(
       (media) => media.status === "FAILED"
     )
@@ -331,7 +475,45 @@ export async function syncShopifyProductMedia(
     );
   }
 
-  return { uploaded: mediaInputs.length };
+  const featuredMediaByColor = new Map<
+    string,
+    string
+  >();
+  for (const [index, mockup] of selectedMockups.entries()) {
+    if (!mockup.featured) continue;
+    const media = createdData.productCreateMedia.media[index];
+    featuredMediaByColor.set(normalizeColor(mockup.color), media.id);
+  }
+
+  const variantMedia = variantColors.flatMap(({ variant, color }) => {
+    const mediaId = Array.from(featuredMediaByColor.entries()).find(
+      ([mockupColor]) => colorsMatch(color, mockupColor)
+    )?.[1];
+    return mediaId ? [{ variantId: variant.id, mediaIds: [mediaId] }] : [];
+  });
+
+  for (let index = 0; index < variantMedia.length; index += 100) {
+    const attachedData = await graphqlData<{
+      productVariantAppendMedia: { userErrors: ShopifyGraphqlError[] };
+    }>(
+      admin,
+      `mutation AssignMockupsToSelectedVariants($productId: ID!, $variantMedia: [ProductVariantAppendMediaInput!]!) {
+        productVariantAppendMedia(productId: $productId, variantMedia: $variantMedia) {
+          userErrors { message }
+        }
+      }`,
+      { productId, variantMedia: variantMedia.slice(index, index + 100) }
+    );
+    assertNoUserErrors(
+      attachedData.productVariantAppendMedia.userErrors,
+      "Could not assign mockups to selected variants"
+    );
+  }
+
+  return {
+    uploaded: mediaInputs.length,
+    assigned: variantMedia.length,
+  };
 }
 
 export async function retainSelectedShopifyVariants(
@@ -347,33 +529,7 @@ export async function retainSelectedShopifyVariants(
   }
 
   const productId = productGid(rawProductId);
-  const variants: Array<{ id: string; sku: string | null }> = [];
-  let after: string | null = null;
-  let hasNextPage = true;
-
-  while (hasNextPage) {
-    const data: ProductVariantsQueryData =
-      await graphqlData<ProductVariantsQueryData>(
-      admin,
-      `query ProductVariantsForSelection($id: ID!, $after: String) {
-        product(id: $id) {
-          variants(first: 250, after: $after) {
-            nodes { id sku }
-            pageInfo { hasNextPage endCursor }
-          }
-        }
-      }`,
-      { id: productId, after }
-    );
-
-    if (!data.product) {
-      throw new Error("The Shopify product could not be found while filtering variants.");
-    }
-
-    variants.push(...data.product.variants.nodes);
-    hasNextPage = data.product.variants.pageInfo.hasNextPage;
-    after = data.product.variants.pageInfo.endCursor;
-  }
+  const variants = await listProductVariants(admin, productId);
 
   const selectedVariants = variants.filter((variant) =>
     normalizedSkus.has(variant.sku?.trim() ?? "")

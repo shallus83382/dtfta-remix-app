@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { LoaderFunctionArgs } from 'react-router';
-import { useLoaderData, useNavigate } from 'react-router';
+import { useLoaderData, useNavigate, useRevalidator } from 'react-router';
 import {
   Page,
   Card,
@@ -139,7 +139,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export default function Orders() {
   const navigate = useNavigate();
   const loaderData = useLoaderData<typeof loader>() as { orders?: Order[] } | undefined;
-  const [orders] = useState<Order[]>((loaderData && loaderData.orders) || []);
+  const orders = loaderData?.orders ?? [];
+  const revalidator = useRevalidator();
   const [selectedOrderFilter, setSelectedOrderFilter] = useState<OrderStatus | 'All'>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [billingStatus, setBillingStatus] = useState<BillingStatus>({
@@ -150,6 +151,22 @@ export default function Orders() {
   const [billingLoading, setBillingLoading] = useState(true);
   const [billingError, setBillingError] = useState('');
   const [isGeneratingBillingLink, setIsGeneratingBillingLink] = useState(false);
+
+  useEffect(() => {
+    const refreshOrdersWhenVisible = () => {
+      if (document.visibilityState === 'visible' && revalidator.state === 'idle') {
+        revalidator.revalidate();
+      }
+    };
+
+    window.addEventListener('focus', refreshOrdersWhenVisible);
+    document.addEventListener('visibilitychange', refreshOrdersWhenVisible);
+
+    return () => {
+      window.removeEventListener('focus', refreshOrdersWhenVisible);
+      document.removeEventListener('visibilitychange', refreshOrdersWhenVisible);
+    };
+  }, [revalidator]);
 
   useEffect(() => {
     let cancelled = false;

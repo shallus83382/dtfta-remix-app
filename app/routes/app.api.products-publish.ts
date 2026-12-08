@@ -97,17 +97,23 @@ export async function action({ request }: ActionFunctionArgs) {
             typeof mockup !== "object" ||
             typeof (mockup as Record<string, unknown>).placement !== "string" ||
             typeof (mockup as Record<string, unknown>).color !== "string" ||
-            typeof (mockup as Record<string, unknown>).data_url !== "string"
+            typeof (mockup as Record<string, unknown>).data_url !== "string" ||
+            typeof (mockup as Record<string, unknown>).featured !== "boolean"
         )
       ) {
         throw new Error("Invalid Shopify mockup payload.");
       }
 
+      const syncToken = verifyProductSyncToken(
+        String(body?.sync_token ?? ""),
+        shop
+      );
       const result = await syncShopifyProductMedia(
         admin,
-        verifyProductSyncToken(String(body?.sync_token ?? ""), shop).productId,
+        syncToken.productId,
         body.mockups,
-        body?.replace_existing === true
+        body?.replace_existing === true,
+        syncToken.selectedSkus
       );
       return Response.json({ ok: true, data: result });
     } catch (error) {

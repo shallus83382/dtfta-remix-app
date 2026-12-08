@@ -1189,6 +1189,65 @@ export default function ProductCustomize() {
               onDesignLayersChange={handleDesignLayersChange}
             />
 
+            <div style={{ marginBottom: 16 }}>
+              <Text as="p" fontWeight="semibold">
+                Canvas Actions
+              </Text>
+              <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() => canvasActions?.addText()}
+                  disabled={!canvasActions}
+                  style={{
+                    ...actionButtonStyle,
+                    cursor: !canvasActions ? "not-allowed" : "pointer",
+                    opacity: !canvasActions ? 0.6 : 1,
+                  }}
+                >
+                  Add text
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsImageModalOpen(true)}
+                  disabled={!canvasActions}
+                  style={{
+                    ...actionButtonStyle,
+                    cursor: !canvasActions ? "not-allowed" : "pointer",
+                    opacity: !canvasActions ? 0.6 : 1,
+                  }}
+                >
+                  Add image
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => canvasActions?.deleteSelected()}
+                  disabled={!canvasActions}
+                  style={{
+                    ...actionButtonStyle,
+                    cursor: !canvasActions ? "not-allowed" : "pointer",
+                    opacity: !canvasActions ? 0.6 : 1,
+                  }}
+                >
+                  Delete selected
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => canvasActions?.clear()}
+                  disabled={!canvasActions}
+                  style={{
+                    ...actionButtonStyle,
+                    cursor: !canvasActions ? "not-allowed" : "pointer",
+                    opacity: !canvasActions ? 0.6 : 1,
+                  }}
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
             <ArtworkLayersPanel
               layers={designLayers}
               dimensionUnit={selectedPrintArea?.unit ?? ""}
@@ -1452,65 +1511,6 @@ export default function ProductCustomize() {
                           </Text>
                         ) : null}
                       </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <Text as="p" fontWeight="semibold">
-                      Canvas Actions
-                    </Text>
-                    <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-                      <button
-                        type="button"
-                        onClick={() => canvasActions?.addText()}
-                        disabled={!canvasActions}
-                        style={{
-                          ...actionButtonStyle,
-                          cursor: !canvasActions ? "not-allowed" : "pointer",
-                          opacity: !canvasActions ? 0.6 : 1,
-                        }}
-                      >
-                        Add text
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setIsImageModalOpen(true)}
-                        disabled={!canvasActions}
-                        style={{
-                          ...actionButtonStyle,
-                          cursor: !canvasActions ? "not-allowed" : "pointer",
-                          opacity: !canvasActions ? 0.6 : 1,
-                        }}
-                      >
-                        Add image
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => canvasActions?.deleteSelected()}
-                        disabled={!canvasActions}
-                        style={{
-                          ...actionButtonStyle,
-                          cursor: !canvasActions ? "not-allowed" : "pointer",
-                          opacity: !canvasActions ? 0.6 : 1,
-                        }}
-                      >
-                        Delete selected
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => canvasActions?.clear()}
-                        disabled={!canvasActions}
-                        style={{
-                          ...actionButtonStyle,
-                          cursor: !canvasActions ? "not-allowed" : "pointer",
-                          opacity: !canvasActions ? 0.6 : 1,
-                        }}
-                      >
-                        Clear
-                      </button>
                     </div>
                   </div>
 

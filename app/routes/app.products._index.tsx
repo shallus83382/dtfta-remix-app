@@ -432,7 +432,8 @@ export default function ProductsIndex() {
 
               {selectedProductData ? (
                 <button
-                className="products-sidebar-btn"
+                  key={selectedProduct}
+                  className="products-sidebar-btn products-sidebar-btn--selected"
                   type="button"
                   style={{
                     ...primaryButtonStyle,
