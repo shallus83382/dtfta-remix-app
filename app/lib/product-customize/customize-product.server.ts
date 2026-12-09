@@ -374,6 +374,36 @@ export async function publishCustomizeInit(formData: FormData, shop: string) {
   const flatArtworkUrls = collectArtworkUrls(formData);
   const printableAreas = parsePrintableAreas(printableAreasRaw);
   const artworkUrlsPayload = parseArtworkUrlsPayload(artworkUrlsRaw);
+  let selectedVariantSkus: string[];
+  try {
+    const rawSelectedVariantSkus = formData.get("selectedVariantSkus");
+    const parsedSelectedVariantSkus =
+      typeof rawSelectedVariantSkus === "string"
+        ? JSON.parse(rawSelectedVariantSkus)
+        : null;
+    if (
+      !Array.isArray(parsedSelectedVariantSkus) ||
+      parsedSelectedVariantSkus.some(
+        (sku) => typeof sku !== "string" || !sku.trim()
+      )
+    ) {
+      throw new Error("Selected product variants are missing or invalid.");
+    }
+    selectedVariantSkus = Array.from(
+      new Set(parsedSelectedVariantSkus.map((sku: string) => sku.trim()))
+    );
+    if (!selectedVariantSkus.length) {
+      throw new Error("Select at least one variant before adding the product.");
+    }
+  } catch (error) {
+    return {
+      ok: false as const,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Selected product variants are invalid.",
+    };
+  }
   let variantPrices: VariantRetailPrice[] | undefined;
   if (typeof variantPricesRaw === "string") {
     variantPrices = parseVariantRetailPrices(variantPricesRaw);
@@ -399,6 +429,7 @@ export async function publishCustomizeInit(formData: FormData, shop: string) {
     selectedColor,
     selectedColorName: "",
     ...(variantPrices !== undefined ? { variantPrices } : {}),
+    selectedVariantSkus,
     selectedVariantId: "",
     selectedVariantSku: "",
   };

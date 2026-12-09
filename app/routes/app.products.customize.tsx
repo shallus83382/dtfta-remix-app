@@ -1812,7 +1812,7 @@ export default function ProductCustomize() {
         <Modal.Section>
           <BlockStack gap="300">
             <Text as="p" tone="subdued">
-              This is the product mockup we'll export when you click "Add to Store". Switch colors to preview each variant.
+              Previewing the colors selected with the round checkboxes for export.
             </Text>
 
             {isBuildingPreview ? (
@@ -1904,14 +1904,18 @@ export default function ProductCustomize() {
                     </div>
                   ) : null}
 
-                  {availableColors.length > 0 ? (
+                  {availableColors.some((color) =>
+                    artworkColorsForPublish.includes(color.colorCode)
+                  ) ? (
                     <div>
                       <Text as="p" fontWeight="semibold">
-                        Color
+                        Selected colors
                       </Text>
                       <div style={{ marginTop: 8 }}>
                         <ColorSelector
-                          colors={availableColors}
+                          colors={availableColors.filter((color) =>
+                            artworkColorsForPublish.includes(color.colorCode)
+                          )}
                           selectedColor={previewColor}
                           onChange={setPreviewColor}
                         />

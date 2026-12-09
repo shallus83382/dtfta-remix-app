@@ -185,10 +185,18 @@ export function useProductCustomize({
         .filter((area) => area.is_active)
         .sort((a, b) => a.display_order - b.display_order);
 
-      const colorList: Array<{ colorCode: string; colorName: string }> =
-        availableColors.length > 0
-          ? availableColors
-          : [{ colorCode: selectedColor, colorName: selectedColor }];
+      const selectedPreviewColors =
+        artworkTargetColors ?? (selectedColor ? [selectedColor] : []);
+      const colorList = availableColors.filter((color) =>
+        selectedPreviewColors.includes(color.colorCode)
+      );
+      if (
+        colorList.length === 0 &&
+        artworkTargetColors === null &&
+        selectedColor
+      ) {
+        colorList.push({ colorCode: selectedColor, colorName: selectedColor });
+      }
 
       const currentPlacementKey = normalizePlacementKey(editor.placement);
 
@@ -258,6 +266,7 @@ export function useProductCustomize({
       printAreas,
       availableColors,
       selectedColor,
+      artworkTargetColors,
       designAssetOptions,
     ]);
 
