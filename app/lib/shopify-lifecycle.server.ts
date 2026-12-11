@@ -1,6 +1,6 @@
 import type { Session } from "@shopify/shopify-api";
-import { ApiVersion } from "@shopify/shopify-app-react-router/server";
 import { createExternalApiHeaders } from "./external-api.server";
+import { SHOPIFY_API_VERSION } from "./shopify-api-version";
 
 type SyncWebhookOptions = {
   endpoint?: string;
@@ -49,7 +49,7 @@ async function sendWebhookToLaravel({
 async function getShopData(session: Session) {
   try {
     const shopRes = await fetch(
-      `https://${session.shop}/admin/api/${ApiVersion.October25}/shop.json`,
+      `https://${session.shop}/admin/api/${SHOPIFY_API_VERSION}/shop.json`,
       {
         method: "GET",
         headers: {
